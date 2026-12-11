@@ -1,0 +1,20 @@
+services:
+  api:
+    environment:
+      NODE_ENV: test
+      GEMINI_API_KEY: ""
+      OPENAI_API_KEY: deterministic-test-fixture
+      VIRALLENS_TEST_OPENAI_URL: http://fixture:4400/v1/
+    depends_on:
+      fixture:
+        condition: service_healthy
+  fixture:
+    image: node:24-bookworm-slim
+    command: ["node", "/fixture.mjs"]
+    volumes:
+      - ./backend/test/fixtures/openai-stub.mjs:/fixture.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4400/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 5

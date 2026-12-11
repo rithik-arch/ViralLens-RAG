@@ -1,8 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>ViralLens</h1>
-      <p>Chat with your documents.</p>
-    </main>
-  );
+  redirect("/documents");
 }

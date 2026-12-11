@@ -1,1 +1,7 @@
 dev
+.env*
+/backend/node_modules/
+/backend/dist/
+/backend/data/
+Codex-plans
+Codex-dev-helper

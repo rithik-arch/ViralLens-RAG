@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/instrument-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ViralLens",
-  description: "Chat with your documents.",
+  title: { default: "ViralLens", template: "%s | ViralLens" },
+  description: "Your private PDF workspace.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
