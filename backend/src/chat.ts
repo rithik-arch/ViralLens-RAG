@@ -16,6 +16,7 @@ const maxSources = 6;
 const questionLimit = 2000;
 const turnOrder: Order = [["createdAt", "DESC"], ["id", "DESC"]];
 const insufficientEvidence = { answer: "I couldn’t find enough information in this PDF to answer that.", citations: [] };
+const standaloneGreeting = /^(?:(?:hi|hello|hey)(?: there)?|good (?:morning|afternoon|evening))[.!?]*$/i;
 type Excerpt = { id: string; page: number; text: string };
 
 function presentTurn(turn: ChatTurn) {
@@ -94,7 +95,8 @@ async function createAnswer(file: UserFile, question: string, signal: AbortSigna
     limit: historySize,
   });
   const priorCitations = turns.find((turn) => turn.citations?.length)?.citations ?? [];
-  const history = turns.reverse().map((turn) => ({ question: turn.question, answer: turn.answer }));
+  const history = turns.reverse().filter((turn) => !standaloneGreeting.test(turn.question ?? ""))
+    .map((turn) => ({ question: turn.question, answer: turn.answer }));
   const previousQuestion = history.at(-1)?.question?.slice(0, 600);
   const retrievalQuestion = [question, previousQuestion].filter(Boolean).join("\n");
   const [embedding] = await createEmbeddings([retrievalQuestion], signal, 12_000, true);
@@ -161,10 +163,13 @@ export function addChatRoutes(router: Router) {
         res.json(presentTurn(existing));
         return;
       }
-      if (!chatAvailable) throw unavailable();
+      const greeting = standaloneGreeting.test(question);
+      if (!greeting && !chatAvailable) throw unavailable();
       let result;
       try {
-        result = await createAnswer(file, question, signal);
+        result = greeting
+          ? { answer: "Hi! What would you like to know about this PDF?", citations: [] }
+          : await createAnswer(file, question, signal);
       } catch (error) {
         if (signal.aborted) throw removed();
         const reason = error instanceof AiProviderError ? error.message : error instanceof Error ? error.constructor.name : "Unknown error";

@@ -65,7 +65,7 @@ test("new PDFs have owner-only chat, verified citations, and durable turns", {
   const file = await upload(owner, original);
   await waitForIndex(owner, file.id, "ready");
 
-  const question = { question: "What is the reserve amount?", requestId: randomUUID() };
+  const question = { question: "Transient answer fixture: What is the reserve amount? " + randomUUID(), requestId: randomUUID() };
   for (const [suffix, method, body] of [
     ["/chat", "GET"], ["/chat", "POST", question], ["/index/retry", "POST"],
   ]) {
@@ -80,8 +80,14 @@ test("new PDFs have owner-only chat, verified citations, and durable turns", {
     method: "POST", body: { ...question, question: "A different question" }, status: 409,
   });
 
+  const greeting = await (await chat(owner, file.id, {
+    method: "POST", body: { question: "hi", requestId: randomUUID() }, status: 201,
+  })).json();
+  assert.equal(greeting.answer, "Hi! What would you like to know about this PDF?");
+  assert.deepEqual(greeting.citations, []);
+
   for (const [next, cited] of [
-    ["Check conversation: how much was it?", true],
+    ["Hi, Check conversation: how much was it?", true],
     ["Invent citation", false],
     ["PDF with no answer", false],
   ]) {
@@ -93,8 +99,15 @@ test("new PDFs have owner-only chat, verified citations, and durable turns", {
   }
 
   const history = await (await chat(owner, file.id)).json();
-  assert.equal(history.turns.length, 4);
+  assert.equal(history.turns.length, 5);
   assert.equal(history.turns[0].id, first.id);
+  assert.deepEqual(history.turns[1], greeting);
+
+  const unavailable = await chat(owner, file.id, {
+    method: "POST", body: { question: "Unavailable answer fixture " + randomUUID(), requestId: randomUUID() }, status: 503,
+  });
+  assert.equal((await unavailable.json()).error.code, "chat_unavailable");
+  assert.equal((await (await chat(owner, file.id)).json()).turns.length, 5);
 
   const newer = await upload(owner, testPdf([["New edition with separate content."]]));
   await waitForIndex(owner, newer.id, "ready");

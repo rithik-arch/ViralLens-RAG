@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 
 const retried = new Set();
+const answerAttempts = new Map();
 createServer(async (req, res) => {
   function json(data, status = 200) {
     if (res.destroyed) return;
@@ -17,6 +18,7 @@ createServer(async (req, res) => {
     if (req.url === "/v1/embeddings") {
       assert.equal(input.model, "text-embedding-3-small");
       assert.equal(input.dimensions, 1536);
+      assert.ok(input.input.every((text) => !text.split("\n").includes("hi")), "The greeting should stay out of retrieval");
       const transient = input.input.find((text) => text.includes("Index retry fixture"));
       if (transient && !retried.has(transient)) {
         retried.add(transient);
@@ -33,6 +35,16 @@ createServer(async (req, res) => {
     assert.equal(input.store, false);
     assert.ok(!input.tools);
     const { question, excerpts, history } = JSON.parse(input.input);
+    if (question.startsWith("Transient answer fixture")) {
+      const attempts = (answerAttempts.get(question) ?? 0) + 1;
+      answerAttempts.set(question, attempts);
+      if (attempts <= 2) return json({}, 503);
+    }
+    if (question.startsWith("Unavailable answer fixture")) {
+      const attempts = (answerAttempts.get(question) ?? 0) + 1;
+      answerAttempts.set(question, attempts);
+      return json({}, attempts <= 3 ? 503 : 429);
+    }
     if (question.includes("Hold chat answer")) await delay(3500);
     if (question.includes("Check conversation")) assert.ok(history.length > 0);
     if (question.includes("PDF with no answer")) return json({
