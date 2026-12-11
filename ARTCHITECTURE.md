@@ -39,7 +39,7 @@ flowchart LR
 - **Backend** uses Express, TypeScript, Sequelize, MySQL, Multer, and Poppler. A single API process also runs the indexing worker. The worker uses file rows in MySQL as its queue.
 - **Startup** uses `docker compose up` from the repo root. MySQL initializes the database on a fresh volume. The API waits for MySQL and the init container, runs pending Umzug migrations, prepares storage, starts indexing, and listens for requests. The gateway waits for both the API and web service to become healthy. Users create accounts through registration, so startup needs no account seeder.
 
-The root `.env` supplies `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and any AI provider keys. See the [local setup guide](Codex-dev-helper/setup/local-environment.md) for connection details, ports, and commands.
+The root `.env` supplies `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and any AI provider keys. [Local setup](README.md#run-locally)
 
 ## 2. Storage and data model
 
@@ -205,7 +205,7 @@ sequenceDiagram
 3. **Validate the sources.** The API checks citation IDs against the excerpts it sent and verifies that each short quote appears in the cited chunk after whitespace normalization. It derives the page number from the stored chunk. If the model reports insufficient evidence or returns invalid citations, the UI displays “I couldn’t find enough information in this PDF to answer that.”
 4. **Save and display.** MySQL stores the question, answer, and citations. The UI shows the answer once the request finishes and loads older turns in pages of up to 25. The client keeps the same request UUID when retrying the same question, so a saved response can be returned without creating another turn. Each PDF has one conversation and accepts one in-flight answer at a time. Provider errors such as quota limits and timeouts appear in the composer and leave the question available for retry.
 
-The AI provider receives extracted text during indexing. During chat it receives the embedding query, then the selected excerpts, current question, and recent conversation for answer generation. Provider-side retention follows the configured provider’s terms. See [local AI configuration and data handling](Codex-dev-helper/setup/local-environment.md#enable-document-chat).
+The AI provider receives extracted text during indexing. During chat it receives the embedding query, then the selected excerpts, current question, and recent conversation for answer generation. Provider-side retention follows the configured provider’s terms. [Privacy and deletion risks](README.md#biggest-risks)
 
 ## 6. API reference
 
