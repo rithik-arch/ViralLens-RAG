@@ -4,4 +4,6 @@ dev
 /backend/dist/
 /backend/data/
 Codex-plans
-Codex-dev-helper
+/Codex-dev-helper/**
+!/Codex-dev-helper/setup/
+!/Codex-dev-helper/setup/howtorun.md
