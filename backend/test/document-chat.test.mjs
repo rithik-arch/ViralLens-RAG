@@ -168,3 +168,35 @@ test("a short follow-up retains the source for a required technology", {
     await api("/files/" + file.id, { cookie: owner, method: "DELETE", status: 204 });
   }
 });
+
+test("table questions return a calculated total and the listed names with page citations", {
+  skip: !origin && "Set VIRALLENS_RAG_TEST_URL to the stack running the stub",
+  timeout: 15_000,
+}, async () => {
+  const owner = await account();
+  const file = await upload(owner, testPdf([[
+    "ID       Name        Category",
+    "1        Avery       Type A",
+    "2        Blair       Type B",
+    "Monthly Report",
+    "Month     Revenue    Expenses    Profit",
+    "Jan       $12,000    $9,000      $3,000",
+    "Feb       $13,000    $9,000      $4,000",
+  ]]), "monthly-report.pdf");
+  try {
+    await waitForIndex(owner, file.id, "ready");
+    for (const [question, expected, quote] of [
+      ["what is the total revenue", /\$25,000.*Jan.*Feb/, "Month Revenue Expenses Profit Jan $12,000 $9,000 $3,000 Feb $13,000 $9,000 $4,000"],
+      ["list the users", /Avery.*Blair/, "ID Name Category 1 Avery Type A 2 Blair Type B"],
+    ]) {
+      const turn = await (await chat(owner, file.id, {
+        method: "POST", body: { question, requestId: randomUUID() }, status: 201,
+      })).json();
+      assert.match(turn.answer, expected);
+      assert.equal(turn.citations[0].page, 1);
+      assert.equal(turn.citations[0].quote, quote);
+    }
+  } finally {
+    await api("/files/" + file.id, { cookie: owner, method: "DELETE", status: 204 });
+  }
+});

@@ -35,6 +35,20 @@ createServer(async (req, res) => {
     assert.equal(input.store, false);
     assert.ok(!input.tools);
     const { question, excerpts, history } = JSON.parse(input.input);
+    if (question === "what is the total revenue" || question === "list the users") {
+      const revenue = question === "what is the total revenue";
+      assert.match(input.instructions, revenue ? /calculate totals/i : /map natural wording to table headings/i);
+      const source = excerpts.find(({ text }) => text.includes("Monthly Report"));
+      assert.ok(source);
+      const quote = revenue
+        ? source.text.split("Monthly Report")[1].trim()
+        : source.text.split("Monthly Report")[0].trim();
+      const answer = revenue ? "Total revenue was $25,000 for Jan through Feb ($12,000 + $13,000)." : "The entries listed are Avery and Blair.";
+      return json({
+        status: "completed", output: [{ type: "message", content: [{ type: "output_text",
+          text: JSON.stringify({ answerable: true, answer, citations: [{ id: source.id, quote }] }) }] }],
+      });
+    }
     if (question.startsWith("Transient answer fixture")) {
       const attempts = (answerAttempts.get(question) ?? 0) + 1;
       answerAttempts.set(question, attempts);
